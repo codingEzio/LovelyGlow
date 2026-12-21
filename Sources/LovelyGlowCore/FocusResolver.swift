@@ -237,7 +237,9 @@ public enum FocusResolver {
         includeAuxiliaryWindows: Bool = false,
         where matches: (CGWindowSnapshot) -> Bool
     ) -> (app: RunningAppSnapshot, window: CGWindowSnapshot)? {
-        let byPID = Dictionary(runningApps.map { ($0.pid, $0) }, uniquingKeysWith: { first, _ in first })
+        // The front window usually resolves immediately. Index only for deeper scans.
+        var firstCandidate = true
+        lazy var byPID = Dictionary(runningApps.lazy.map { ($0.pid, $0) }, uniquingKeysWith: { first, _ in first })
         for window in cgWindows {
             if let skipPID, window.pid == skipPID { continue }
             guard matches(window) else { continue }
@@ -245,7 +247,9 @@ public enum FocusResolver {
             guard !overlayWindowIDs.contains(window.windowID) else { continue }
             guard isUsableSize(window.bounds) else { continue }
             if !includeAuxiliaryWindows && isAuxiliary(window, among: cgWindows) { continue }
-            guard let app = byPID[window.pid] else { continue }
+            let candidate = firstCandidate ? runningApps.first { $0.pid == window.pid } : byPID[window.pid]
+            firstCandidate = false
+            guard let app = candidate else { continue }
             if app.isHidden || !app.isRegular { continue }
             if let bundleID = app.bundleID {
                 if bundleID == ownBundleID { continue }
