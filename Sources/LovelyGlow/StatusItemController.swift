@@ -97,7 +97,6 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         super.init()
 
         popover.behavior = .applicationDefined
-        popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         popover.delegate = self
         host.sizingOptions = [.preferredContentSize]
         host.onCancel = { [weak self] in
@@ -138,7 +137,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         model.refreshAccessibility()
         host.rootView = GlowPanelView(model: model)
         syncPopoverSize()
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        MenuPopover.show(popover, at: button)
         guard popover.isShown else { return }
         popover.contentViewController?.view.window?.allowsToolTipsWhenApplicationIsInactive = true
         if let window = popover.contentViewController?.view.window {
@@ -156,15 +155,9 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             cleanupPresentation()
             return
         }
-        popover.performClose(nil)
-        if popover.isShown {
-            popover.close()
-        }
-        if popover.isShown {
-            popover.contentViewController?.view.window?.orderOut(nil)
-        }
-        if !popover.isShown {
-            cleanupPresentation()
+        MenuPopover.close(popover) { [weak self] in
+            guard let self, !self.popover.isShown else { return }
+            self.cleanupPresentation()
         }
     }
 
